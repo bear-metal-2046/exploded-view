@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploded view</title>
+<meta name="claude:search" content="A black-and-yellow Bear Metal 2046 (FIRST Robotics) 3D exploded-view viewer for robot CAD assemblies exported from Inventor as STEP files. Spin and zoom the model, drag a slider to pull the parts apart, click a part or a row in the parts list to find it, and save the parts list as a PDF. White workspace with a side panel of controls and a parts list, like an interactive assembly manual.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:Xolonium;font-weight:400;font-display:swap;src:url(fonts/Xolonium-Regular.ttf) format("truetype")}
+@font-face{font-family:Xolonium;font-weight:700;font-display:swap;src:url(fonts/Xolonium-Bold.ttf) format("truetype")}
+/* Bear Metal 2046 look, matching the Bend Simulator: black bar, team yellow, steel greys */
+:root{color-scheme:light dark;--bg:light-dark(#efefec,#0b0b0b);--view:light-dark(#dedfdb,#0a0a0a);--ink:light-dark(#111,#f3f3ee);--mute:light-dark(#595953,#a5a59c);--line:light-dark(#d4d4cd,#2c2c28);--panel:light-dark(#fff,#151515);--y:#ffcc00;--ytext:light-dark(#7a5c00,#ffcc00);--ysoft:light-dark(#fff1a8,#2a2300);--steel:light-dark(#4d5660,#9aa2ab);
+--f-brand:Xolonium,"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:6px 14px;background:#0b0b0b;color:#fff;border-bottom:4px solid var(--y)}
+header img{height:40px;width:auto;display:block}
+h1{font:700 clamp(16px,2.2vw,22px)/1.05 var(--f-brand);letter-spacing:.04em;text-transform:uppercase;color:var(--y);margin:0;white-space:nowrap}
+#model{color:#c9c9bf;font-size:14px;flex:1 1 60px}
+#pick,#recent{font:600 16px var(--f-body);min-height:40px;padding:0 10px;border-radius:6px;border:1px solid #3a3a36;background:#1d1d1b;color:#f2f2ec}
+#recent{max-width:13em}
+button,.btn{font:500 15px var(--f-body);min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--mute)}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+button[aria-pressed=true]{background:var(--y);color:#111;border-color:var(--y);font-weight:600}
+.primary{background:var(--y);border-color:var(--y);color:#111;font-weight:600}
+.primary:hover{border-color:var(--ink)}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+#stage{position:relative;min-height:60vh;background:var(--view)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+aside h2{font:700 17px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row button{flex:1 1 auto;padding:0 10px}
+.axes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.axes button{grid-column:span 2;padding:0 6px}.axes [data-axis=all],.axes [data-axis=screw]{grid-column:span 3}.axes [hidden]{display:none}.axes:has([hidden]) [data-axis=all]{grid-column:span 6}
+#explode{width:100%;height:44px;accent-color:var(--y)}
+.pct{float:right;color:var(--mute);font:500 14px var(--f-body);letter-spacing:0;text-transform:none}
+#list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#list li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+#list .nm{flex:1;text-align:left;border:0;background:none;padding:6px 4px;min-height:40px;justify-content:flex-start;font-weight:400;font-size:14px;overflow-wrap:anywhere;border-radius:4px}
+#list .nm b{white-space:nowrap;color:var(--mute);font-weight:600;margin-left:auto;padding-left:6px}
+#list li.sel{background:var(--ysoft)}
+#list .eye{border:0;background:none;min-height:40px;width:40px;padding:0;color:var(--mute)}
+#list li.off .nm{opacity:.45}
+#list li.sec{font:700 14px var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:14px 0 4px;border-bottom:2px solid var(--y)}
+#list .tag{min-height:28px;padding:0 6px;font-size:12px;border-width:1px;border-radius:6px;flex:none}
+#list .tag.COTS{border-color:var(--steel);color:var(--steel)}#list .tag.Custom{border-color:var(--ytext);color:var(--ytext);background:var(--ysoft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid #0003}
+#card{position:absolute;left:12px;bottom:12px;right:12px;max-width:460px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--y);border-radius:10px;padding:10px 12px;display:none}
+#card.on{display:block}
+#card .t{font:700 18px var(--f-display);letter-spacing:.03em;overflow-wrap:anywhere}
+#card .s{color:var(--mute);font-size:14px;margin-bottom:8px}
+#hint{position:absolute;top:12px;left:12px;right:12px;color:var(--mute);font-size:14px;pointer-events:none}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:color-mix(in srgb,var(--bg) 88%,transparent);text-align:center;padding:16px}
+#load[hidden]{display:none}
+#load .big{font:700 24px var(--f-display);letter-spacing:.06em;text-transform:uppercase}
+#bar{width:min(320px,80%);height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--y);transition:width .2s}
+/* Release label: small grey version after the title, as on the Bend Simulator */
+h1 .ver{font:600 9.5px/1 var(--f-body);letter-spacing:.03em;color:#c9c9bf;margin-left:5px;vertical-align:super;text-transform:none}
+#drop{position:absolute;inset:8px;border:4px dashed var(--y);border-radius:12px;display:none;align-items:center;justify-content:center;font:700 24px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:color-mix(in srgb,var(--bg) 80%,transparent);pointer-events:none}
+#drop.on{display:flex}
+.note{color:var(--mute);font-size:13px}
+#cap{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:#0b0b0b;color:#f3f3ee;border-left:4px solid var(--y);border-radius:6px;padding:8px 12px;max-width:640px}
+#cap b{font:700 16px var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--y);white-space:nowrap}
+#cap span{font-size:15px;overflow-wrap:anywhere}
+#cap[hidden],#transport[hidden]{display:none}
+#transport{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px}
+#transport button{min-width:44px;padding:0 10px}
+#transport input{flex:1 1 140px;accent-color:var(--y);height:44px}
+#transport select{font:500 15px var(--f-body);min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 6px}
+#bRec.on{background:#b42318;border-color:#b42318;color:#fff}
+.building #card{display:none}
+@media(max-width:820px){#hint{display:none}#card{left:8px;right:8px;bottom:8px;padding:8px}#card .row button{min-height:40px;padding:0 8px;font-size:14px}main{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Bear Metal 2046 bear head logo" width="37" height="40">
+  <h1>2046 Exploded View<sup class="ver" title="Release V1.1">V1.1</sup></h1>
+  <select id="pick" aria-label="Example mechanisms">
+    <optgroup label="Examples">
+      <option value="hbcopi">HBCOPI</option>
+      <option value="ab-pivot">AB Pivot</option>
+      <option value="small-engine-driver">Small Engine Driver</option>
+      <option value="gearbox">Gearbox</option>
+      <option value="flyreel">FlyReel Rev1</option>
+    </optgroup>
+    <option value="file" hidden>Your file</option>
+  </select>
+  <select id="recent" aria-label="Recent files" hidden><option value="">Recent (0)</option></select>
+  <span id="model">Loading…</span>
+  <label class="btn primary">Open STEP file<input type="file" id="file" accept=".stp,.step,.STP,.STEP"></label>
+</header>
+<main>
+  <div id="stage">
+    <div id="hint">Drag to spin · scroll or pinch to zoom · right-drag or two fingers to pan · click a part to find it</div>
+    <div id="card" role="status">
+      <div class="t" id="cName"></div>
+      <div class="s" id="cInfo"></div>
+      <div class="row">
+        <button id="cZoom">Zoom to it</button>
+        <button id="cHide">Hide</button>
+        <button id="cIso">Show only this</button>
+        <button id="cAll">Show all</button>
+      </div>
+    </div>
+    <div id="load"><div class="big" id="lTitle">Loading model</div><div id="bar"><i></i></div><div class="note" id="lNote"></div></div>
+    <div id="drop">Drop a STEP file to open it</div>
+    <div id="cap" hidden><b id="capStep"></b><span id="capText"></span></div>
+    <div id="transport" hidden>
+      <button id="tPrev" aria-label="Previous step">◀◀</button>
+      <button id="tPlay" aria-label="Pause">❚❚</button>
+      <button id="tNext" aria-label="Next step">▶▶</button>
+      <input type="range" id="tScrub" min="0" max="1" value="0" aria-label="Build step">
+      <select id="tSpeed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <button id="tExit">Exit</button>
+    </div>
+  </div>
+  <aside>
+    <section>
+      <h2>Explode <span class="pct" id="pct">0%</span></h2>
+      <input type="range" id="explode" min="0" max="200" value="0" aria-label="Explode amount">
+      <div class="axes" role="group" aria-label="Explode direction">
+        <button data-axis="all" aria-pressed="false">All ways</button>
+        <button data-axis="screw" aria-pressed="false" id="screwBtn" hidden>Screw axis</button>
+        <button data-axis="x" aria-pressed="false">X</button>
+        <button data-axis="y" aria-pressed="false">Y</button>
+        <button data-axis="z" aria-pressed="false">Z</button>
+      </div>
+      <p class="note">Screws, nuts and rivets pull straight out of the plate they go through. Screw axis (the default) spreads the other parts along the direction most screws point. Axles, and the spacers, bearings, gears and pulleys on them, always move along the axle.</p>
+    </section>
+    <section>
+      <h2>Build animation</h2>
+      <div class="row">
+        <button id="bPlay" class="primary">Play build</button>
+        <button id="bRec">Record video</button>
+      </div>
+      <p class="note" id="bNote">Parts fly in one step at a time: plates and parts first, then the screws and bearings that hold them, and each axle slides through its stack.</p>
+    </section>
+    <section>
+      <h2>View</h2>
+      <div class="row">
+        <button data-view="iso">3D</button>
+        <button data-view="front">Front</button>
+        <button data-view="top">Top</button>
+        <button data-view="side">Side</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="fit">Fit</button>
+        <button id="spin" aria-pressed="false">Spin</button>
+        <button id="edges" aria-pressed="true">Edges</button>
+      </div>
+    </section>
+    <section>
+      <h2>Parts <span class="pct" id="count"></span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="pdf" class="primary" hidden>Parts list PDF</button>
+        <button id="copy">Copy parts list</button>
+      </div>
+      <p class="note" id="bomNote" hidden></p>
+      <ul id="list"></ul>
+    </section>
+  </aside>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './OrbitControls.js';
+import { RoomEnvironment } from './RoomEnvironment.js';
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.6));
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 1e6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const edgeMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55 });
+const root = new THREE.Group();
+scene.add(root);
+
+const bgColor = () => getComputedStyle(stage).backgroundColor;
+const setBg = () => {
+  scene.background = new THREE.Color(bgColor());
+  edgeMat.color.set(scene.background.getHSL({}).l < 0.5 ? 0x8a929c : 0x1a1d22);
+};
+new MutationObserver(setBg).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setBg);
+setBg();
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+// ---------- state ----------
+const state = { f: 0, axis: 'screw', edges: true, spin: false };
+let parts = [], R = 1, selName = null, selPart = null, topName = '';
+const BELT = /belt|^\d+(\.\d+)?mm_\d+T_\d+T_\d+T$/i, SPACER = /spacer/i;
+// Inventor Content Center hardware is named by standard: ANSI B18.3 socket screws, B18.2.2 nuts, B18.22.1 washers,
+// and the ISO / DIN equivalents.
+const NUT = /nut\b|B18\.2\.2|B18\.16|ISO 4032|ISO 4035|ISO 7040|DIN 934|DIN 985/i, WASHER = /washer|B18\.22|ISO 7089|ISO 7090|DIN 125/i;
+const FASTENER = /screw|bolt|shcs|bhcs|fhcs|button ?head|flat ?head|socket ?head|pan ?head|rivi?e?t|nut\b|washer|\d+-\d+ ?x|\bm\d+ ?x|\bANSI B18|\bISO \d{3,5}\b|\bDIN \d{2,4}\b/i;
+
+// ---------- building parts ----------
+// Black parts (gears, pulleys, belts) become a faint grey and yellow parts a faint yellow, so the
+// white shop-made parts aren't overpowered and every part's shape is easy to see.
+function softColor(c) {
+  const hsl = c.getHSL({}, THREE.SRGBColorSpace);
+  if (hsl.l < 0.3) return new THREE.Color().setStyle('#b9bbb7', THREE.SRGBColorSpace);
+  if (hsl.h > 0.09 && hsl.h < 0.19 && hsl.s > 0.4 && hsl.l > 0.3) return new THREE.Color().setStyle('#f3df92', THREE.SRGBColorSpace);
+  return c;
+}
+function buildParts(list, top) {
+  stopBuild();
+  topName = (top || '').replace(/^_+/, '');
+  root.clear(); parts = []; selName = null;
+  for (const p of list) {
+    const g = new THREE.Group();
+    for (const m of p.meshes) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+      if (m.nrm) geo.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3, !(m.nrm instanceof Float32Array)));
+      else geo.computeVertexNormals();
+      geo.setIndex(new THREE.BufferAttribute(m.idx, 1));
+      geo.computeBoundingBox();
+      const col = softColor(m.color ? new THREE.Color().setRGB(...m.color, THREE.SRGBColorSpace) : new THREE.Color(0xb8bcc2));
+      const mat = new THREE.MeshStandardMaterial({ color: col, metalness: 0.25, roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      const mesh = new THREE.Mesh(geo, mat);
+      g.add(mesh);
+    }
+    const box = new THREE.Box3().setFromObject(g);
+    const part = { name: p.name, sub: p.sub, pn: p.pn || '', src: p.src || '', group: g, box, center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()), visible: true, color: g.children[0]?.material.color.getHexString() || 'b8bcc2' };
+    part.fastener = FASTENER.test(p.name);
+    // belts and spacers dark grey
+    if (BELT.test(p.name) || SPACER.test(p.name)) {
+      for (const m of g.children) { m.material.color.setStyle(BELT.test(p.name) ? '#26272a' : '#4a4c51', THREE.SRGBColorSpace); m.material.metalness = 0.2; m.material.roughness = 0.6; }
+      part.color = g.children[0]?.material.color.getHexString() || part.color;
+    }
+    // hardware colours: screws dark grey, nuts, rivets and washers silver
+    if (part.fastener) {
+      const silver = NUT.test(p.name) || WASHER.test(p.name) || /rivi?e?t/i.test(p.name);
+      for (const m of g.children) { m.material.color.setStyle(silver ? '#c4c8ce' : '#3b3d42', THREE.SRGBColorSpace); m.material.metalness = silver ? 0.55 : 0.3; m.material.roughness = silver ? 0.35 : 0.5; }
+      part.color = g.children[0]?.material.color.getHexString() || part.color;
+    }
+    if (part.fastener || /flange/i.test(p.name)) fastenerAxis(part);
+    // a flanged bearing sits in a plate and comes out on its flange side, like a screw head
+    part.insert = !part.fastener && /flange/i.test(p.name) && !!part.headSign;
+    g.userData.part = part;
+    parts.push(part); root.add(g);
+  }
+  const all = new THREE.Box3().setFromObject(root);
+  R = all.getSize(new THREE.Vector3()).length() / 2;
+  findScrewAxis();
+  document.querySelectorAll('[data-axis]').forEach(b => b.setAttribute('aria-pressed', b.dataset.axis === state.axis));
+  computeOffsets();
+  if (state.edges) addEdges();
+  renderList(); applyExplode(); setView('iso');
+}
+
+// Work out where each part goes when fully exploded.
+// The solid part a fastener goes through: the thinnest one whose box holds its centre.
+function hostOf(p, solids) {
+  let host = null, best = Infinity;
+  for (const s of solids) {
+    if (!s.box.clone().expandByScalar(R * 0.005).containsPoint(p.center)) continue;
+    const thin = Math.min(s.size.x, s.size.y, s.size.z);
+    if (thin < best) { best = thin; host = s; }
+  }
+  return host;
+}
+const thinAxis = s => s.x <= s.y && s.x <= s.z ? 'x' : s.y <= s.z ? 'y' : 'z';
+
+// A fastener's own axis, read from its shape: the head is round, so two sides of its box
+// match (the head's diameter) and the odd one out is the axis. The head end is the wider end.
+function fastenerAxis(p) {
+  const d = { x: p.size.x, y: p.size.y, z: p.size.z }, ks = ['x', 'y', 'z'];
+  let best = null;
+  for (const a of ks) {
+    const [b, c] = ks.filter(k => k !== a), pair = Math.abs(d[b] - d[c]) / Math.max(d[b], d[c]);
+    const odd = Math.abs(d[a] - (d[b] + d[c]) / 2) / Math.max(d[a], d[b], d[c]);
+    if (pair < 0.08 && odd > 0.1 && (!best || pair < best.pair)) best = { a, pair };
+  }
+  if (!best) return;
+  const a = best.a, [b, c] = ks.filter(k => k !== a), i = 'xyz'.indexOf(a), j = 'xyz'.indexOf(b), k = 'xyz'.indexOf(c);
+  const lo = p.box.min[a], len = d[a], cb = p.center[b], cc = p.center[c];
+  let rLo = 0, rHi = 0;
+  for (const m of p.group.children) {
+    if (!m.isMesh) continue;
+    const pos = m.geometry.attributes.position;
+    for (let n = 0; n < pos.count; n++) {
+      const t = (pos.getComponent(n, i) - lo) / len, r = Math.hypot(pos.getComponent(n, j) - cb, pos.getComponent(n, k) - cc);
+      if (t < 0.12 && r > rLo) rLo = r; else if (t > 0.88 && r > rHi) rHi = r;
+    }
+  }
+  p.axis = a;
+  p.headSign = Math.abs(rHi - rLo) > 0.04 * Math.max(rHi, rLo) ? (rHi > rLo ? 1 : -1) : 0; // 0: both ends alike (a nut or rivet)
+}
+
+// Which of X, Y, Z most screws point along: each screw follows the plate it goes through.
+let screwAxis = null;
+function findScrewAxis() {
+  const solids = parts.filter(p => !p.fastener), n = { x: 0, y: 0, z: 0 };
+  for (const p of parts) if (p.fastener) { const h = p.axis ? null : hostOf(p, solids); const a = p.axis || (h && thinAxis(h.size)); if (a) n[a]++; }
+  const total = n.x + n.y + n.z;
+  screwAxis = total ? Object.keys(n).sort((a, b) => n[b] - n[a])[0] : null;
+  const b = $('screwBtn');
+  b.hidden = !screwAxis;
+  if (screwAxis) {
+    b.textContent = 'Screw axis (' + screwAxis.toUpperCase() + ')';
+    b.title = `${n[screwAxis]} of ${total} fasteners point along ${screwAxis.toUpperCase()}`;
+  }
+  if (state.axis === 'screw' && !screwAxis) state.axis = 'all';
+}
+
+
+// Axles and everything on them (spacers, bearings, gears, pulleys, sprockets, collars)
+// move only along the axle's own direction: the stack spreads out along the axle and
+// the axle slides out of one end.
+function axleStacks(solids, cl) {
+  for (const q of solids) q.axleOf = null;
+  const dims = p => ({ x: p.size.x, y: p.size.y, z: p.size.z });
+  const axles = [];
+  for (const p of solids) {
+    if (/standoff/i.test(p.name)) continue;
+    const d = dims(p), a = ['x', 'y', 'z'].sort((u, v) => d[v] - d[u])[0], [b, c] = ['x', 'y', 'z'].filter(k => k !== a);
+    const thin = Math.max(d[b], d[c]), similar = Math.abs(d[b] - d[c]) < 0.2 * thin;
+    if (similar && (d[a] > 4 * thin || (d[a] > 2.2 * thin && /axle|shaft/i.test(p.name)))) axles.push({ p, a, b, c, r: thin / 2 });
+  }
+  // which parts ride on which axle
+  for (const ax of axles) {
+    const { p: A, a, b, c, r } = ax;
+    ax.on = solids.filter(q => q !== A && !axles.some(o => o.p === q) && !q.axleOf &&
+      Math.hypot(q.center[b] - A.center[b], q.center[c] - A.center[c]) < r * 0.6 &&
+      q.center[a] >= A.box.min[a] - r && q.center[a] <= A.box.max[a] + r &&
+      Math.min(q.size[b], q.size[c]) > r * 1.6);
+    ax.on.forEach(q => q.axleOf = A);
+  }
+  const saved = parts.map(p => p.group.position.clone());
+  parts.forEach(p => p.group.position.set(0, 0, 0)); root.updateMatrixWorld(true);
+  // what a part on an axle could hit on its way in: plates, blocks, bearings and the parts on other axles
+  const walls = parts.filter(p => !p.fastener && p.visible !== false).flatMap(p => p.group.children.filter(m => m.isMesh));
+  for (const ax of axles) {
+    const { p: A, a, on } = ax;
+    const cc = cl[A.cluster].getCenter(new THREE.Vector3()), clR = A.clR || R;
+    A.axleDir = a;
+    const block = (A.center[a] - cc[a]) * 1.1;
+    for (const q of on) {
+      const s0 = Math.sign(q.center[a] - A.center[a]) || 1;
+      // The build animation: like on the bench, each part is held in place from the side and the axle
+      // slides through, so nothing slides over a spacer. Along the axle only if the side is blocked.
+      // The exploded view always spreads the stack along the axle and adds the cluster's move.
+      const travel = k => k === a ? Math.max(q.size[a] * 2.5, clR * 0.3) : q.size.length() + clR * 0.5;
+      q.freeDir ||= freeDirection(q, a, s0, walls, travel, p => p !== q && p !== A && p.axleOf !== A, cc);
+      const [k, sg] = q.freeDir;
+      q.bfrom = new THREE.Vector3(); q.bfrom[k] = sg * travel(k);
+      q.full.set(0, 0, 0)[a] = block + (k === a ? sg : s0) * Math.max(Math.abs(q.center[a] - A.center[a]) * 1.8, q.size[a] * 2.5);
+    }
+    // the axle itself slides out past the end of its stack
+    A.bfrom = new THREE.Vector3(); A.bfrom[a] = (A.center[a] >= cc[a] ? 1 : -1) * A.size[a] * 1.2;
+    A.full.copy(A.bfrom)[a] += block;
+  }
+  parts.forEach((p, i) => p.group.position.copy(saved[i])); root.updateMatrixWorld(true);
+}
+
+// Find a way in for a part that doesn't pass through a wall: first along its axle (the side it
+// sits on, then the other side), then sideways. Rays from the part's centre and from near its
+// rim are cast against the walls; a ray through a bearing bore passes, one from the rim does not.
+const ray2 = new THREE.Raycaster();
+function freeDirection(q, a, s0, walls, travel, counts, cc) {
+  // from the side first, outward from the middle of the mechanism; then along the axle
+  const side = ['x', 'y', 'z'].filter(k => k !== a).flatMap(k => { const o = Math.sign(q.center[k] - cc[k]) || 1; return [[k, o, Math.abs(q.center[k] - cc[k])], [k, -o, -1]]; })
+    .sort((u, v) => v[2] - u[2]).map(([k, sg]) => [k, sg]);
+  const tries = [...side, [a, s0], [a, -s0]];
+  let best = null;
+  for (const [k, sg] of tries) {
+    const dir = new THREE.Vector3(); dir[k] = sg;
+    const [u, v] = ['x', 'y', 'z'].filter(m => m !== k), pts = [[0, 0], [0.42, 0], [-0.42, 0], [0, 0.42], [0, -0.42], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]];
+    const blocked = pts.filter(([pu, pv]) => {
+      const o = q.center.clone(); o[u] += pu * q.size[u]; o[v] += pv * q.size[v];
+      ray2.set(o, dir); ray2.far = travel(k) + q.size[k] * 0.5;
+      return ray2.intersectObjects(walls, false).some(h => counts(h.object.parent.userData.part));
+    }).length;
+    if (!blocked) return [k, sg];
+    if (!best || blocked < best[2]) best = [k, sg, blocked];
+  }
+  return [best[0], best[1]];
+}
+
+// The parts a part would pass through on its way in during the build, checked on the real shapes:
+// every part's surface is sampled into small cubes (voxels), and points on the moving part are
+// stepped along its path. Points already touching something where the part ends up don't count,
+// so a plate can slide along the face it rests on.
+let vox = null;
+function voxels() {
+  if (vox && vox.parts === parts) return vox;
+  const h = R * 0.012, K = 2048, map = new Map(), key = (x, y, z) => (Math.floor(x / h) + K) + (Math.floor(y / h) + K) * 4096 + (Math.floor(z / h) + K) * 16777216;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), P = new THREE.Vector3();
+  for (const p of parts) {
+    p._pts = [];
+    for (const m of p.group.children) if (m.isMesh) {
+      const pos = m.geometry.attributes.position, idx = m.geometry.index;
+      for (let t = 0; t < idx.count; t += 3) {
+        A.fromBufferAttribute(pos, idx.getX(t)); B.fromBufferAttribute(pos, idx.getX(t + 1)); C.fromBufferAttribute(pos, idx.getX(t + 2));
+        const n = Math.min(400, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (h * 0.7)));
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+          P.set(0, 0, 0).addScaledVector(A, 1 - (i + j) / n || 1).addScaledVector(B, n ? i / n : 0).addScaledVector(C, n ? j / n : 0);
+          if (!n) P.copy(A);
+          const k = key(P.x, P.y, P.z);
+          let e = map.get(k); if (!e) map.set(k, e = []);
+          if (e[e.length - 1] !== p) { e.push(p); p._pts.push(P.x, P.y, P.z); }
+        }
+      }
+    }
+  }
+  return (vox = { parts, h, map, key });
+}
+// Does the axle pass through this part? Points on a ring just outside the axle, all along it,
+// land on the part (the edge of the hole it goes through).
+function aroundAxle(A, q) {
+  const { h, map, key } = voxels(), a = A.axleDir, [b, c] = ['x', 'y', 'z'].filter(k => k !== a);
+  const r = Math.max(A.size[b], A.size[c]) * 0.5 + h * 1.5, P = new THREE.Vector3();
+  for (let t = A.box.min[a]; t <= A.box.max[a]; t += h * 0.5) for (let j = 0; j < 12; j++) {
+    P[a] = t; P[b] = A.center[b] + Math.cos(j * Math.PI / 6) * r; P[c] = A.center[c] + Math.sin(j * Math.PI / 6) * r;
+    if (map.get(key(P.x, P.y, P.z))?.includes(q)) return true;
+  }
+  return false;
+}
+function pathHits(q, meshes, v = q.bfrom || q.full, score) {
+  const out = new Set(), L = v.length();
+  out.points = 0;
+  if (L < 1e-9 || !meshes.length) return out;
+  const { h, map, key } = voxels(), on = new Set(meshes.map(m => m.parent.userData.part)); on.delete(q);
+  const swept = q.box.clone().union(q.box.clone().translate(v)).expandByScalar(h);
+  for (const p of on) if (!swept.intersectsBox(p.box)) on.delete(p);
+  if (!on.size) return out;
+  const hit = (x, y, z) => { const e = map.get(key(x, y, z)); if (e) for (const p of e) if (on.has(p)) return p; return null; };
+  const pts = q._pts, stride = Math.max(1, Math.floor(pts.length / 3 / 4000)) * 3;
+  const n = Math.ceil(L / (h * 0.6)), dx = v.x / n, dy = v.y / n, dz = v.z / n;
+  for (let i = 0; i < pts.length; i += stride) {
+    const x = pts[i], y = pts[i + 1], z = pts[i + 2];
+    let touch = false; // touching (or nearly) where it ends up: sliding along that face is fine
+    for (let a = -1; a <= 1 && !touch; a++) for (let b = -1; b <= 1 && !touch; b++) for (let c = -1; c <= 1 && !touch; c++) if (hit(x + a * h, y + b * h, z + c * h)) touch = true;
+    if (touch) continue;
+    for (let s = n; s >= 2; s--) { const p = hit(x + dx * s, y + dy * s, z + dz * s); if (p) { out.add(p); out.points++; break; } }
+  }
+  return out;
+}
+
+function computeOffsets() {
+  const ax0 = state.axis === 'screw' ? screwAxis || 'all' : state.axis;
+  const mask = { all: [1, 1, 1], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[ax0];
+  const M = new THREE.Vector3(...mask);
+  // Group touching parts into clusters (so two mirrored halves explode separately).
+  // Parts of one subassembly always share a cluster and move out together first.
+  const solids = parts.filter(p => !p.fastener && !p.insert);
+  const up = solids.map((_, i) => i), find = i => up[i] === i ? i : (up[i] = find(up[i]));
+  const bx = solids.map(p => p.box.clone().expandByScalar(R * 0.004));
+  for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++)
+    if ((solids[i].sub && solids[i].sub === solids[j].sub) || bx[i].intersectsBox(bx[j])) up[find(i)] = find(j);
+  solids.forEach((p, i) => p.cluster = 'c' + find(i));
+  const cl = {}, sb = {};
+  for (const p of solids) {
+    (cl[p.cluster] ||= new THREE.Box3()).union(p.box);
+    if (p.sub) (sb[p.sub] ||= new THREE.Box3()).union(p.box);
+  }
+  for (const p of solids) {
+    const cc = cl[p.cluster].getCenter(new THREE.Vector3());
+    p.clR = cl[p.cluster].getSize(new THREE.Vector3()).length() / 2;
+    if (p.sub) {
+      const sc = sb[p.sub].getCenter(new THREE.Vector3());
+      p.full = sc.clone().sub(cc).multiply(M).multiplyScalar(1.1).add(p.center.clone().sub(sc).multiply(M).multiplyScalar(0.6));
+    } else p.full = p.center.clone().sub(cc).multiply(M).multiplyScalar(1.1);
+    // round parts on a shaft (spacers, bearings, pulleys, gears) slide along the shaft only
+    const d = [p.size.x, p.size.y, p.size.z], k = d.indexOf(Math.min(...d)), o = d.filter((_, i) => i !== k);
+    const round = Math.abs(o[0] - o[1]) < 0.15 * Math.max(...o) && d[k] < 0.8 * Math.min(...o) && Math.max(...o) < 0.6 * p.clR;
+    if (round && !p.sub) {
+      const ax = 'xyz'[k], along = p.full[ax] || (p.center[ax] - cc[ax]) * M[ax];
+      p.full.set(0, 0, 0)[ax] = along * 1.6;
+    }
+  }
+  axleStacks(solids, cl);
+  for (const p of parts) {
+    if (!p.fastener && !p.insert) continue;
+    let host = hostOf(p, solids);
+    const pull = (host ? host.clR : R) * 0.25 + Math.max(p.size.x, p.size.y, p.size.z) * 2;
+    if (host || p.axis) {
+      // pull along the fastener's own axis, head first; if its shape doesn't say, along the plate's thin side
+      const ax = p.axis || thinAxis(host.size);
+      const sign = p.headSign || (host ? Math.sign(p.center[ax] - host.center[ax]) : Math.sign(p.center[ax])) || 1;
+      if (!host) { let nd = Infinity; for (const s of solids) { const d = s.box.distanceToPoint(p.center); if (d < nd) { nd = d; host = s; } } }
+      p.cluster = host.cluster;
+      const dir = new THREE.Vector3(); dir[ax] = sign;
+      p.host = host; p.approach = dir.multiplyScalar(pull);
+      p.full = host.full.clone().add(p.approach);
+    } else {
+      // not inside any part: follow the nearest solid part, then pull away from it
+      let near = solids[0], nd = Infinity;
+      for (const s of solids) { const d = s.box.distanceToPoint(p.center); if (d < nd) { nd = d; near = s; } }
+      p.cluster = near.cluster;
+      const d = p.center.clone().sub(near.center).multiply(M);
+      p.host = near; p.approach = d.normalize().multiplyScalar(pull);
+      p.full = (near ? near.full.clone() : new THREE.Vector3()).add(p.approach);
+    }
+  }
+  // a nut comes on from the far side of the plate: away from the screw it threads onto
+  const screws = parts.filter(h => h.fastener && !NUT.test(h.name) && !WASHER.test(h.name));
+  for (const n of parts) if (n.fastener && NUT.test(n.name) && n.approach) {
+    const nb = n.box.clone().expandByScalar(R * 0.002), s = screws.find(h => nb.intersectsBox(h.box));
+    if (!s) continue;
+    const ax = n.axis || s.axis || ['x', 'y', 'z'].reduce((m, k) => Math.abs(n.approach[k]) > Math.abs(n.approach[m]) ? k : m, 'x');
+    const sign = Math.sign(n.center[ax] - s.center[ax]) || 1, pull = n.approach.length();
+    n.approach.set(0, 0, 0)[ax] = sign * pull;
+    n.full = (n.host ? n.host.full.clone() : new THREE.Vector3()).add(n.approach);
+  }
+}
+
+function applyExplode() {
+  for (const p of parts) p.group.position.copy(p.full).multiplyScalar(state.f);
+  $('pct').textContent = Math.round(state.f * 100) + '%';
+}
+
+// ---------- edges (CAD look) ----------
+function addEdges() {
+  const mat = edgeMat;
+  let i = 0;
+  const step = () => {
+    const t = performance.now();
+    while (i < parts.length && performance.now() - t < 30) {
+      for (const m of parts[i].group.children.filter(c => c.isMesh)) {
+        if (m.userData.edges) continue;
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), mat);
+        e.raycast = () => {};
+        m.userData.edges = e; m.add(e);
+      }
+      i++;
+    }
+    if (i < parts.length && state.edges) requestAnimationFrame(step);
+  };
+  step();
+}
+function showEdges(on) {
+  state.edges = on;
+  if (on) addEdges();
+  for (const p of parts) for (const m of p.group.children) if (m.userData.edges) m.userData.edges.visible = on;
+}
+
+// ---------- camera ----------
+const VIEWS = { iso: [1, 0.8, 1.2], front: [0, 0, 1], top: [0, 1, 0.0001], side: [1, 0, 0] };
+let viewDir = VIEWS.iso;
+function setView(v) {
+  viewDir = VIEWS[v] || viewDir;
+  fit();
+}
+function fit(only) {
+  const box = new THREE.Box3();
+  for (const p of parts) if (p.visible && (!only || only(p))) box.expandByObject(p.group);
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const v = THREE.MathUtils.degToRad(camera.fov), h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+  const dist = r / Math.sin(Math.min(v, h) / 2) * 0.92;
+  const d = new THREE.Vector3(...viewDir).normalize();
+  camera.position.copy(c).addScaledVector(d, dist);
+  camera.near = dist / 100; camera.far = dist * 20; camera.updateProjectionMatrix();
+  controls.target.copy(c); controls.update();
+}
+
+
+// ---------- COTS or custom ----------
+// Read from the STEP file: Inventor writes each part's Part Number, and parts that came
+// from a vendor's STEP download keep that source. Custom parts start with the assembly's name.
+const VENDOR_PN = /^(WCP|REV|am|TTB|SDS|VEX|CTRE|TS)[-\s]?\d|^\d{4,5}[A-Z]\d{2,4}\b|^\d{3}-\d{4}/i;
+const COTS_WORD = /spacer|bearing|flange|sprocket|pulley|gear|chain|belt|motor|collar|bushing|corner ?block|radio|\bhtd\b|\d+t\b|\d+T_|_\d+T\b/i;
+let overrides = {};
+try { overrides = JSON.parse(localStorage.getItem('ev-cots') || '{}'); } catch {}
+const vendorPn = p => VENDOR_PN.test(p.pn) ? p.pn : '';
+function kindOf(p) {
+  if (overrides[p.name]) return overrides[p.name];
+  const pre = topName.toLowerCase();
+  if (pre.length >= 3 && (p.name.toLowerCase().startsWith(pre) || p.pn.toLowerCase().startsWith(pre))) return 'Custom';
+  if (p.fastener || vendorPn(p) || /^STEP AP/i.test(p.src) || COTS_WORD.test(p.name)) return 'COTS';
+  return 'Custom';
+}
+function flipKind(n) {
+  const p = parts.find(q => q.name === n), k = kindOf(p) === 'COTS' ? 'Custom' : 'COTS';
+  overrides[n] = k;
+  try { localStorage.setItem('ev-cots', JSON.stringify(overrides)); } catch {}
+  renderList();
+}
+
+// ---------- parts list & selection ----------
+function groups() {
+  const map = new Map();
+  for (const p of parts) { if (!map.has(p.name)) map.set(p.name, []); map.get(p.name).push(p); }
+  const rank = p => p.fastener ? 2 : kindOf(p) === 'COTS' ? 1 : 0;
+  return [...map.entries()].sort((a, b) => rank(a[1][0]) - rank(b[1][0]) || a[0].localeCompare(b[0], undefined, { numeric: true }));
+}
+function renderList() {
+  const gs = groups();
+  $('count').textContent = parts.length + ' in ' + gs.length + ' kinds';
+  let head = '';
+  $('list').innerHTML = gs.map(([n, ps]) => {
+    const off = ps.every(p => !p.visible), k = kindOf(ps[0]), sec = ps[0].fastener ? 'COTS hardware' : k === 'COTS' ? 'COTS parts' : 'Custom parts';
+    const h = sec !== head ? `<li class="sec">${sec}</li>` : ''; head = sec;
+    return h + `<li data-n="${esc(n)}" class="${off ? 'off' : ''}${n === selName ? ' sel' : ''}"><span class="sw" style="background:#${ps[0].color}"></span><button class="nm">${esc(n)}<b>×${ps.length}</b></button><button class="tag ${k}" title="Switch between COTS and custom">${k}</button><button class="eye" aria-label="${off ? 'Show' : 'Hide'} ${esc(n)}">${off ? '○' : '●'}</button></li>`;
+  }).join('');
+}
+$('list').addEventListener('click', e => {
+  const li = e.target.closest('li'); if (!li) return;
+  const n = li.dataset.n;
+  if (!n) return;
+  if (e.target.closest('.tag')) { flipKind(n); return; }
+  if (e.target.closest('.eye')) {
+    const ps = parts.filter(p => p.name === n), on = ps.every(p => !p.visible);
+    ps.forEach(p => setVisible(p, on));
+    renderList();
+  } else select(n === selName ? null : n);
+});
+function setVisible(p, on) { p.visible = on; p.group.visible = on; }
+function highlight() {
+  // the chosen parts glow amber; everything else turns see-through so they can be found
+  for (const p of parts) for (const m of p.group.children) if (m.isMesh) {
+    const mine = p.name === selName, ghost = !!selName && !mine;
+    m.material.emissive.setHex(mine ? 0xff9900 : 0x000000);
+    m.material.emissiveIntensity = mine ? 0.6 : 1;
+    m.material.transparent = ghost; m.material.opacity = ghost ? 0.18 : 1; m.material.depthWrite = !ghost;
+    m.renderOrder = mine ? 1 : 0;
+    m.material.needsUpdate = true;
+    if (m.userData.edges) m.userData.edges.visible = state.edges && !ghost;
+  }
+}
+function select(n) {
+  selName = n; highlight(); renderList();
+  const ps = parts.filter(p => p.name === n);
+  $('card').classList.toggle('on', !!n);
+  if (!n) return;
+  $('cName').textContent = n;
+  const pn = vendorPn(ps[0]);
+  $('cInfo').textContent = `${ps.length} in this assembly · ${kindOf(ps[0])}${ps[0].fastener ? ' hardware' : ''}${pn ? ' · part number ' + pn : ''}`;
+  $('list').querySelector('li.sel')?.scrollIntoView({ block: 'nearest' });
+}
+$('cZoom').onclick = () => {
+  const ref = selPart?.name === selName ? selPart : parts.find(p => p.name === selName && p.visible);
+  if (ref) fit(p => p.cluster === ref.cluster);
+};
+$('cHide').onclick = () => { parts.filter(p => p.name === selName).forEach(p => setVisible(p, false)); select(null); };
+$('cIso').onclick = () => { parts.forEach(p => setVisible(p, p.name === selName)); renderList(); fit(); };
+$('cAll').onclick = () => { parts.forEach(p => setVisible(p, true)); renderList(); fit(); };
+
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; stopSpin(); });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(parts.filter(p => p.visible).map(p => p.group), true)[0];
+  let o = hit?.object; while (o && !o.userData.part) o = o.parent;
+  selPart = o ? o.userData.part : null;
+  select(selPart ? selPart.name : null);
+});
+
+// ---------- controls ----------
+$('explode').addEventListener('input', e => { stopBuild(); state.f = e.target.value / 100; applyExplode(); snap(); });
+document.querySelectorAll('[data-axis]').forEach(b => b.onclick = () => setAxis(b.dataset.axis));
+function setAxis(a) {
+  state.axis = a;
+  document.querySelectorAll('[data-axis]').forEach(b => b.setAttribute('aria-pressed', b.dataset.axis === a));
+  computeOffsets(); applyExplode(); snap();
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+renderer.domElement.addEventListener('dblclick', () => { if (selName) $('cZoom').click(); });
+$('fit').onclick = () => fit();
+$('spin').onclick = () => { state.spin = !state.spin; controls.autoRotate = state.spin; $('spin').setAttribute('aria-pressed', state.spin); };
+function stopSpin() { if (state.spin) $('spin').click(); }
+$('edges').onclick = () => { showEdges(!state.edges); $('edges').setAttribute('aria-pressed', state.edges); snap(); };
+controls.autoRotateSpeed = 1.5;
+
+
+// ---------- build animation ----------
+// Assembly is disassembly backwards: parts that move least when exploded go in first;
+// screws, nuts, rivets and flanged bearings go in right after the part that holds them.
+const build = { on: false, steps: [], i: 0, t: 0, playing: false, speed: 1, hold: 0 };
+function buildSteps() {
+  // Build from one side to the other along the screw axis: each plate or part goes in when it is
+  // reached, followed by the bearings and screws that hold it. An axle and everything on it go in
+  // together: the stack in order along the axle, then the axle slides through.
+  const k = screwAxis || 'y', B = R * 0.02;
+  const solids = parts.filter(p => !p.fastener && !p.insert);
+  const axles = solids.filter(p => solids.some(q => q.axleOf === p));
+  const items = [];
+  for (const p of solids) if (!p.axleOf && !axles.includes(p)) items.push({ seq: [[p]], key: p.box.min[k], size: p.size.length() });
+  for (const p of parts) p.group.position.set(0, 0, 0);
+  root.updateMatrixWorld(true);
+  const meshesOf = ps => ps.flatMap(p => p.group.children.filter(m => m.isMesh));
+  const keyOf = p => p.box.min[k];
+  for (const A of axles) {
+    // Order the stack so that each part's way in is clear of the parts already on: start from
+    // innermost along the axle, and take the first part whose path is free.
+    const a = A.axleDir, left = solids.filter(q => q.axleOf === A).sort((u, v) => u.center[a] - v.center[a]), stack = [];
+    while (left.length) {
+      // a part that is clear and not in the way of any part still to come; else one that is clear
+      const on = meshesOf(stack), clear = left.filter(q => !pathHits(q, on).size);
+      const free = clear.find(q => left.every(r => r === q || !pathHits(r, meshesOf([q])).has(q)));
+      const pick = left.indexOf(free || clear[0] || left[0]);
+      stack.push(left.splice(pick, 1)[0]);
+    }
+    const all = [...stack, A];
+    let key = Math.min(...all.map(keyOf));
+    // A stack boxed in by a part that the axle doesn't pass through (a tube's top and bottom) goes in
+    // before that part, as long as the plates holding the axle are already there.
+    // the plates the axle passes through: their boxes overlap the axle's (rays would go through the holes)
+    const ab = A.box.clone().expandByScalar(R * 0.002);
+    const hosts = new Set(solids.filter(q => q !== A && q.axleOf !== A && q.box.intersectsBox(ab) && q.size[a] < A.size[a] * 0.5));
+    const others = meshesOf(solids.filter(q => q !== A && q.axleOf !== A && !hosts.has(q)));
+    const boxers = new Set(stack.flatMap(q => [...pathHits(q, others)]));
+    if (boxers.size) {
+      const before = Math.min(...[...boxers].map(keyOf)), after = Math.max(-Infinity, ...[...hosts].map(keyOf));
+      if (hosts.size && before - B > after) key = Math.min(key, before - B);
+    }
+    // never before the first plate the axle goes through: something has to hold the stack
+    // (a bearing the axle runs in counts as the plate it sits in)
+    const through = [...new Set(parts.filter(q => q !== A && q.axleOf !== A && !axles.includes(q) && !q.fastener && aroundAxle(A, q))
+      .map(q => q.insert ? q.host : q).filter(q => q && solids.includes(q) && !q.axleOf && !axles.includes(q) &&
+        q.size[A.axleDir] <= Math.min(...['x', 'y', 'z'].map(k => q.size[k]))))]; // plates the axle crosses, not parts beside it
+    if (through.length) key = Math.max(key, Math.min(...through.map(keyOf)) + B);
+    items.push({ seq: [...stack.map(q => [q]), [A]], key, size: A.size.length() });
+  }
+  items.sort((u, v) => Math.round(u.key / B) - Math.round(v.key / B) || v.size - u.size);
+  // one step per part, then the same part on the other side (mirror) joins it if it comes right after
+  const steps = [];
+  for (const it of items) for (const ps of it.seq) {
+    const last = steps[steps.length - 1];
+    if (last && !last.hw && last.parts[0].name === ps[0].name) last.parts.push(...ps);
+    else steps.push({ parts: [...ps], hw: false, quick: !!ps[0].axleOf });
+  }
+  // A belt goes on around its pulleys before the axles through those pulleys slide in: the pulleys
+  // are held in place, the belt is looped over them, then the axles go through.
+  {
+    const belts = [], beltAxles = new Set();
+    for (const belt of solids.filter(p => BELT.test(p.name))) {
+      const bb = belt.box.clone().expandByScalar(R * 0.005);
+      const As = axles.filter(A => A.box.intersectsBox(bb) && solids.some(q => q.axleOf === A && q.box.intersectsBox(bb)));
+      if (!As.length) continue;
+      As.forEach(A => beltAxles.add(A));
+      const near = solids.filter(q => As.includes(q.axleOf) && q.box.intersectsBox(bb));
+      // the toothed pulleys the belt wraps go in with it, as one
+      const wraps = near.filter(q => /pulley|htd|sprocket|\d+T\b/i.test(q.name) && !SPACER.test(q.name) && !/hub/i.test(q.name) && !BELT.test(q.name));
+      // it goes in once everything else on those axles, and the plates the axles pass through, is in place
+      const abx = As.map(A => A.box.clone().expandByScalar(R * 0.002));
+      const after = solids.filter(q => !wraps.includes(q) && !As.includes(q) && q !== belt && !BELT.test(q.name) &&
+        (As.includes(q.axleOf) || (!q.axleOf && As.some((A, i) => abx[i].intersectsBox(q.box) && aroundAxle(A, q)))));
+      belts.push({ belt, pulleys: after, wraps });
+    }
+    if (belts.length) {
+      const wraps = new Set(belts.flatMap(b => b.wraps));
+      for (const st of steps) st.parts = st.parts.filter(p => !wraps.has(p));
+      for (let i = steps.length - 1; i >= 0; i--) if (!steps[i].parts.length) steps.splice(i, 1);
+      for (const st of steps) for (const b of belts) if (st.parts.includes(b.belt)) { st.wraps = (st.wraps || []).concat(b.wraps); }
+      for (const st of steps) if (st.wraps) { st.belts = st.parts.length; st.parts.push(...new Set(st.wraps)); }
+      const isBelt = st => belts.some(b => st.parts.includes(b.belt)), isAx = st => st.parts.some(p => beltAxles.has(p));
+      const beltSts = steps.filter(isBelt), axSts = steps.filter(st => !isBelt(st) && isAx(st)), rest = steps.filter(st => !isBelt(st) && !isAx(st));
+      // Each belt goes in as soon as the plates its axles pass through are in place; the parts on those
+      // axles that would otherwise come later move up with it (so the arm's belt goes in before the arm
+      // is closed up). The axles go in after the last belt.
+      const out = [...rest];
+      for (const bs of beltSts) {
+        const bl = belts.filter(b => bs.parts.includes(b.belt)), need = new Set(bl.flatMap(b => b.pulleys));
+        const has = (st, f) => st.parts.some(p => need.has(p) && f(p));
+        let h = -1; out.forEach((st, i) => { if (has(st, p => !p.axleOf)) h = i; });
+        const later = out.filter((st, i) => i > h && has(st, p => p.axleOf));
+        const keep = out.filter(st => !later.includes(st));
+        const at = Math.max(h + 1, ...keep.map((st, i) => has(st, p => p.axleOf) ? i + 1 : 0));
+        out.splice(0, out.length, ...keep.slice(0, at), ...later, bs, ...keep.slice(at));
+      }
+      const last = Math.max(...beltSts.map(st => out.indexOf(st)));
+      out.splice(last + 1, 0, ...axSts);
+      steps.splice(0, steps.length, ...out);
+    }
+  }
+  // If a part's way in would pass through a part already in place, it comes in from another side:
+  // along the screw axis first, then the other directions. Hardware is left alone.
+  const placedS = [], cl0 = new THREE.Box3(); parts.forEach(p => cl0.union(p.box));
+  for (const st of steps) {
+    const on = meshesOf(placedS);
+    for (const p of st.parts) {
+      const v0 = p.bfrom || p.full;
+      p.bpath = v0;
+      const still = v0.length() < R * 0.01; // a part that doesn't move in the exploded view still flies in
+      if (axles.includes(p) || (!still && !pathHits(p, on, v0).size)) continue; // an axle slides through its bores
+      // the six directions, outward from the middle of the mechanism first; the one that runs into
+      // the fewest points wins
+      // just far enough to clear its own length that way, plus a bit, so the check stays local
+      const mid = cl0.getCenter(new THREE.Vector3()), dirs = [];
+      for (const c of [k, ...['x', 'y', 'z'].filter(c => c !== k)]) { const o = Math.sign(p.center[c] - mid[c]) || 1; for (const sg of [o, -o]) { const d = new THREE.Vector3(); d[c] = sg * (p.size[c] + R * 0.25); dirs.push(d); } }
+      let best = null, bn = Infinity;
+      for (const d of dirs) { const n = pathHits(p, on, d).points; if (n < bn) { bn = n; best = d; } if (!n) break; }
+      p.bpath = best;
+    }
+    // pulleys going in with their belt move with it
+    if (st.wraps) for (const p of st.parts) if (st.wraps.includes(p)) p.bpath = st.parts[0].bpath.clone();
+    placedS.push(...st.parts);
+  }
+  // Hardware goes in once every part it passes through is in place: a screw joining two plates
+  // waits for both. Flanged bearings come before the screws of the same step.
+  const hw = parts.filter(p => p.fastener || p.insert);
+  const solidMeshes = solids.flatMap(p => p.group.children.filter(m => m.isMesh));
+  for (const h of hw) {
+    const need = new Set(h.host ? [h.host] : []);
+    const ax = h.axis || (h.approach && ['x', 'y', 'z'].reduce((m, k) => Math.abs(h.approach[k]) > Math.abs(h.approach[m]) ? k : m, 'x'));
+    if (ax) {
+      const dir = new THREE.Vector3(); dir[ax] = 1;
+      // rays down the middle pass through the empty hole, so cast them just outside the shank
+      const L = h.size[ax], [u, w] = ['x', 'y', 'z'].filter(c => c !== ax);
+      const r = Math.min(h.size[u], h.size[w]) * 0.5;
+      for (const [du, dw] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (const f of [0.6, 1.3]) {
+        const o = h.center.clone(); o[ax] -= L * 0.75; o[u] += du * r * f; o[w] += dw * r * f;
+        ray2.set(o, dir); ray2.far = L * 1.5;
+        for (const hit of ray2.intersectObjects(solidMeshes, false)) { const p = hit.object.parent.userData.part; if (p && p !== h && !p.axleOf) need.add(p); }
+      }
+    }
+    h.needs = need;
+  }
+  // a nut goes on after the screw it threads onto
+  for (const n of hw) if (NUT.test(n.name)) {
+    const nb = new THREE.Box3(n.box.min, n.box.max).expandByScalar(R * 0.002);
+    for (const h of hw) if (h !== n && h.fastener && !NUT.test(h.name) && !WASHER.test(h.name) && nb.intersectsBox(new THREE.Box3(h.box.min, h.box.max))) n.needs.add(h);
+  }
+  const out = [], placed = new Set(), waiting = new Set(hw);
+  const flush = () => {
+    const ready = [...waiting].filter(h => [...h.needs].every(p => placed.has(p)))
+      .sort((u, v) => (u.insert ? 0 : 1) - (v.insert ? 0 : 1));
+    const by = new Map();
+    for (const h of ready) { if (!by.has(h.name)) by.set(h.name, { parts: [], hw: true }); by.get(h.name).parts.push(h); waiting.delete(h); placed.add(h); }
+    out.push(...by.values());
+    return ready.length;
+  };
+  for (const st of steps) { out.push(st); st.parts.forEach(p => placed.add(p)); while (flush()); }
+  const rest = new Map();
+  for (const h of waiting) { if (!rest.has(h.name)) rest.set(h.name, { parts: [], hw: true }); rest.get(h.name).parts.push(h); }
+  out.push(...rest.values());
+  return out;
+}
+const stepText = st => st.wraps ? `Add ${st.belts} × ${st.parts[0].name} with its pulleys` : `Add ${st.parts.length} × ${st.parts[0].name}`;
+function placeBuild() {
+  const { steps, i, t } = build, e = t < 1 ? 1 - (1 - t) ** 3 : 1; // ease out
+  steps.forEach((st, k) => st.parts.forEach(p => {
+    const on = p.visible && k <= i;
+    p.group.visible = on;
+    if (k < i) p.group.position.set(0, 0, 0);
+    else if (k === i) p.group.position.copy(p.approach && p.host ? p.approach : p.bpath || p.full).multiplyScalar(1 - e);
+    for (const m of p.group.children) if (m.isMesh) m.material.emissive.setHex(k === i && t < 1 ? 0x806600 : 0);
+  }));
+  fadeBlockers();
+  $('tScrub').value = i;
+  $('capStep').textContent = `Step ${i + 1} of ${steps.length}`;
+  $('capText').textContent = stepText(steps[i]);
+}
+// Parts already in place that stand between the camera and the part going in turn see-through
+// (their edges stay drawn), so spacers inside the box can be seen.
+const rayFade = new THREE.Raycaster();
+function setFade(p, on) {
+  for (const m of p.group.children) if (m.isMesh) {
+    m.material.transparent = on; m.material.opacity = on ? 0.18 : 1; m.material.depthWrite = !on; m.material.needsUpdate = true;
+  }
+  p.faded = on;
+}
+function fadeBlockers() {
+  const { steps, i } = build, cur = steps[i]?.parts || [], fade = new Set();
+  if (build.on) {
+    const placed = []; steps.forEach((st, k) => { if (k < i) placed.push(...st.parts); });
+    const meshes = placed.filter(p => p.visible && !p.fastener).flatMap(p => p.group.children.filter(m => m.isMesh));
+    const cam = camera.position, P = new THREE.Vector3(), D = new THREE.Vector3();
+    for (const p of cur) for (const t of [0, 1]) for (const f of [[0, 0, 0], [0.3, 0.3, 0], [-0.3, -0.3, 0], [0.3, -0.3, 0.3], [-0.3, 0.3, -0.3]]) {
+      P.copy(p.center).addScaledVector(p.approach && p.host ? p.approach : p.bpath || p.full, t === 0 ? 0 : 0.5);
+      P.x += f[0] * p.size.x; P.y += f[1] * p.size.y; P.z += f[2] * p.size.z;
+      D.copy(P).sub(cam); const L = D.length(); rayFade.set(cam, D.divideScalar(L)); rayFade.far = L;
+      for (const h of rayFade.intersectObjects(meshes, false)) { const q = h.object.parent.userData.part; if (q && !cur.includes(q)) fade.add(q); }
+    }
+  }
+  for (const p of parts) if (!!p.faded !== fade.has(p)) setFade(p, fade.has(p));
+}
+function startBuild(autoplay) {
+  if (!parts.length) return;
+  select(null);
+  build.steps = buildSteps(); build.i = 0; build.t = 0; build.hold = 0; build.on = true; build.camGoal = null;
+  document.body.classList.add('building');
+  $('cap').hidden = $('transport').hidden = $('hint').hidden = false; $('hint').hidden = true;
+  $('tScrub').max = build.steps.length - 1;
+  setPlaying(autoplay);
+  // frame the whole build: everything part way out
+  for (const p of parts) { p.group.visible = p.visible; p.group.position.copy(p.full).multiplyScalar(0.5); }
+  fit();
+  build.cam0 = camera.position.clone().sub(controls.target);
+  placeBuild();
+}
+function stopBuild() {
+  if (!build.on) return;
+  build.on = false; setPlaying(false);
+  if (rec) rec.stop();
+  document.body.classList.remove('building');
+  $('cap').hidden = $('transport').hidden = true; $('hint').hidden = false;
+  for (const p of parts) { p.group.visible = p.visible; for (const m of p.group.children) if (m.isMesh) m.material.emissive.setHex(0); }
+  fadeBlockers();
+  applyExplode(); highlight();
+}
+function setPlaying(on) {
+  build.playing = on;
+  $('tPlay').textContent = on ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+function goStep(i, done) {
+  build.i = Math.max(0, Math.min(build.steps.length - 1, i)); build.t = done ? 1 : 0; build.hold = 0; placeBuild();
+  if (build.playing || rec) aimBuildCam();
+}
+// While playing, the camera swings round to the other side when a step's parts come in from behind
+// (a nut on the back of a plate), and stays there until a step needs the front again.
+function aimBuildCam() {
+  if (build.i === build.steps.length - 1 && build.cam0) { build.camGoal = build.cam0.clone(); return; }
+  const st = build.steps[build.i], v = new THREE.Vector3();
+  for (const p of st.parts) v.add(p.approach && p.host ? p.approach : p.bpath || p.full);
+  const off = camera.position.clone().sub(controls.target);
+  if (v.lengthSq() < 1e-12 || v.dot(off) > -0.2 * v.length() * off.length()) return;
+  const ax = ['x', 'y', 'z'].reduce((m, c) => Math.abs(v[c]) > Math.abs(v[m]) ? c : m, 'x'), L = off.length();
+  const up = ['x', 'y', 'z'].reduce((m, c) => Math.abs(camera.up[c]) > Math.abs(camera.up[m]) ? c : m, 'x');
+  build.camGoal = off.clone();
+  if (ax !== up) build.camGoal[ax] = -off[ax];
+  else {
+    // from below or above: tip the view just past level rather than turning it upside down
+    const h = Math.sign(-off[up]) * L * 0.3; build.camGoal[up] = 0;
+    build.camGoal.setLength(Math.sqrt(L * L - h * h)); build.camGoal[up] = h;
+  }
+}
+function buildCam(dt) {
+  const g = build.camGoal;
+  if (!g) return;
+  const off = camera.position.clone().sub(controls.target), L = g.length();
+  off.lerp(g, 1 - Math.exp(-dt * 4));
+  if (off.length() < L * 0.2) off.add(camera.up.clone().multiplyScalar(L * 0.2));
+  off.setLength(L);
+  camera.position.copy(controls.target).add(off);
+  if (off.distanceTo(g) < L * 0.01) { camera.position.copy(controls.target).add(g); build.camGoal = null; }
+}
+let lastT = performance.now();
+function tickBuild(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (!build.on || !build.playing) return;
+  buildCam(dt);
+  const st = build.steps[build.i], dur = (st.hw || st.quick ? 0.6 : 1.1) / build.speed;
+  if (build.t < 1) { build.t = Math.min(1, build.t + dt / dur); placeBuild(); return; }
+  build.hold += dt * build.speed;
+  if (build.hold < 0.25) return;
+  if (build.i < build.steps.length - 1) goStep(build.i + 1);
+  else { setPlaying(false); if (rec) setTimeout(() => rec?.stop(), 800); }
+}
+$('bPlay').onclick = () => startBuild(true);
+$('tPlay').onclick = () => { if (!build.playing && build.i === build.steps.length - 1 && build.t >= 1) goStep(0); setPlaying(!build.playing); };
+$('tPrev').onclick = () => { setPlaying(false); goStep(build.t < 1 ? build.i - 1 : build.i - 1, true); };
+$('tNext').onclick = () => { setPlaying(false); goStep(build.i + 1, true); };
+$('tScrub').addEventListener('input', e => { setPlaying(false); goStep(+e.target.value, true); });
+$('tSpeed').onchange = e => { build.speed = +e.target.value; };
+$('tExit').onclick = stopBuild;
+
+// ---------- video recording ----------
+// Each frame is copied with a Bear Metal caption bar onto a second canvas, which is recorded.
+let rec = null;
+const logoImg = new Image(); logoImg.src = 'logo.png';
+const recCanvas = document.createElement('canvas'), rc = recCanvas.getContext('2d');
+function drawRecFrame() {
+  const src = renderer.domElement, w = recCanvas.width, h = recCanvas.height, bar = Math.round(h * 0.09);
+  rc.fillStyle = '#dedfdb'; rc.fillRect(0, 0, w, h);
+  rc.drawImage(src, 0, 0, w, h - bar);
+  rc.fillStyle = '#0b0b0b'; rc.fillRect(0, h - bar, w, bar);
+  rc.fillStyle = '#ffcc00'; rc.fillRect(0, h - bar, w, Math.max(3, bar * 0.06));
+  const lh = bar * 0.7, lw = lh * 599 / 640;
+  if (logoImg.complete) rc.drawImage(logoImg, bar * 0.2, h - bar + bar * 0.18, lw, lh);
+  const x = bar * 0.35 + lw, mid = h - bar / 2 + bar * 0.03;
+  rc.textBaseline = 'middle';
+  rc.font = `700 ${Math.round(bar * 0.3)}px Xolonium, "Barlow Condensed", sans-serif`; rc.fillStyle = '#ffcc00';
+  const head = `${($('model').dataset.title || '').toUpperCase()}  ·  STEP ${build.i + 1} / ${build.steps.length}`;
+  rc.fillText(head, x, mid - bar * 0.17);
+  rc.font = `500 ${Math.round(bar * 0.27)}px "IBM Plex Sans", sans-serif`; rc.fillStyle = '#f3f3ee';
+  rc.fillText(stepText(build.steps[build.i]), x, mid + bar * 0.2);
+}
+async function startRecording() {
+  if (!downloads) { $('bNote').textContent = 'Saving a video needs to be signed in to Claude in your organization.'; return; }
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  const type = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
+  if (!type) { $('bNote').textContent = 'This browser cannot record video. Try Chrome or Edge on a computer.'; return; }
+  // render at about 1920 px wide while recording, then put the screen's own resolution back
+  const css = renderer.getSize(new THREE.Vector2()), pr0 = renderer.getPixelRatio();
+  renderer.setPixelRatio(Math.min(3, 1920 / css.x)); renderer.setSize(css.x, css.y, false);
+  const src = renderer.domElement, sc = Math.min(1, 1920 / src.width);
+  recCanvas.width = Math.round(src.width * sc / 2) * 2;
+  recCanvas.height = Math.round((src.height * sc) / 0.91 / 2) * 2;
+  startBuild(false);
+  const stream = recCanvas.captureStream(30), chunks = [];
+  rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    rec = null; $('bRec').classList.remove('on'); $('bRec').textContent = 'Record video';
+    renderer.setPixelRatio(pr0); { const c = renderer.getSize(new THREE.Vector2()); renderer.setSize(c.x, c.y, false); }
+    const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const name = ($('model').dataset.title || 'mechanism').replace(/[^\w.-]+/g, '_') + '_build.' + ext;
+    try { await downloads.save({ filename: name, data: new Blob(chunks, { type }) }); $('bNote').textContent = 'Saved ' + name + '.'; }
+    catch (err) { $('bNote').textContent = err?.code === 'declined' ? 'Video not saved.' : 'The video could not be saved here (' + (err?.code || err?.message || err) + ').'; }
+  };
+  rec.start(500);
+  $('bRec').classList.add('on'); $('bRec').textContent = 'Stop recording';
+  $('bNote').textContent = 'Recording… keep this tab open until it finishes.';
+  setTimeout(() => setPlaying(true), 600);
+}
+$('bRec').onclick = () => rec ? rec.stop() : startRecording();
+
+function loop() {
+  tickBuild(performance.now());
+  controls.update();
+  sun.position.copy(camera.position).add(new THREE.Vector3(R, R * 2, R));
+  renderer.render(scene, camera);
+  if (rec) drawRecFrame();
+  requestAnimationFrame(loop);
+}
+
+// ---------- loading ----------
+const load = (title, note, frac) => {
+  $('load').hidden = title == null;
+  if (title == null) return;
+  $('lTitle').textContent = title; $('lNote').textContent = note || '';
+  $('bar').firstElementChild.style.width = frac == null ? '100%' : Math.round(frac * 100) + '%';
+};
+
+async function fetchBytes(url, label) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Could not load ' + url);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(), chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    chunks.push(value); got += value.length;
+    load(label, (got / 1048576).toFixed(1) + (total ? ' of ' + (total / 1048576).toFixed(1) : '') + ' MB', total ? got / total : null);
+  }
+  const out = new Uint8Array(got); let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out.buffer;
+}
+
+// model.json + model.bin: positions stored as 16-bit numbers inside each mesh's box
+async function loadPacked(base) {
+  const meta = await (await fetch(base + '.json')).json();
+  // geometry is stored as base64 text (the host serves text, not raw binary)
+  const b64 = new TextDecoder().decode(await fetchBytes(base + '.bin.txt', 'Loading ' + meta.title));
+  const raw = atob(b64), bin = new ArrayBuffer(raw.length), u8 = new Uint8Array(bin);
+  for (let k = 0; k < raw.length; k++) u8[k] = raw.charCodeAt(k);
+  const list = meta.parts.map(p => ({ name: p.name, sub: p.sub, meshes: p.meshes.map(m => {
+    const q = new Uint16Array(bin, m.pos, m.nv * 3), pos = new Float32Array(m.nv * 3);
+    for (let k = 0; k < q.length; k++) { const j = k % 3; pos[k] = m.lo[j] + q[k] / 65535 * (m.hi[j] - m.lo[j]); }
+    return { color: m.color, pos, nrm: m.nrm >= 0 ? new Int8Array(bin, m.nrm, m.nv * 3) : null, idx: m.i32 ? new Uint32Array(bin, m.idx, m.ni) : new Uint16Array(bin, m.idx, m.ni) };
+  }), pn: p.pn, src: p.src }));
+  return { title: meta.title, top: meta.top, list };
+}
+
+let worker = null;
+// The ten most recent STEP files opened here are kept in this browser (IndexedDB), so they can be
+// opened again from the Recent menu without finding the file. If the browser blocks storage, they
+// are kept for this visit only.
+const Recent = (() => {
+  const MAX = 10; let list = [], db = null; // [{ name, t, size, data }] newest first
+  const req = r => new Promise(res => { r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+  const open = () => new Promise(res => { try { const r = indexedDB.open('explodedViewRecent', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'name' }); r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); } catch { res(null); } });
+  const store = mode => { try { return db.transaction('files', mode).objectStore('files'); } catch { return null; } };
+  const render = () => {
+    const s = $('recent'); s.hidden = !list.length;
+    s.innerHTML = `<option value="">Recent (${list.length})</option>` + list.map((r, i) => `<option value="${i}">${r.name.replace(/[<&>"]/g, '')}</option>`).join('');
+  };
+  return {
+    async init() { db = await open(); const st = db && store('readonly'); const rows = st ? await req(st.getAll()) : null; if (rows) list = rows.sort((a, b) => b.t - a.t).slice(0, MAX); render(); },
+    async add(name, data) {
+      const rec = { name, t: Date.now(), size: data.byteLength, data };
+      list = [rec, ...list.filter(r => r.name !== name)].slice(0, MAX);
+      const st = db && store('readwrite');
+      if (st) { st.put(rec); const keys = await req(st.getAllKeys()); for (const k of keys || []) if (!list.some(r => r.name === k)) st.delete(k); }
+      render();
+    },
+    get: i => list[i]
+  };
+})();
+function openStep(file) {
+  if (!/\.(stp|step)$/i.test(file.name)) { load('That is not a STEP file', 'Export from Inventor with File › Export › CAD Format › STEP, then open the .stp file here.'); setTimeout(() => load(null), 4000); return; }
+  file.arrayBuffer().then(buf => openBuffer(buf, file.name, true));
+}
+function openBuffer(buf, name, remember) {
+  const file = { name, size: buf.byteLength };
+  const keep = remember ? buf.slice(0) : null;
+  worker?.terminate();
+  worker = new Worker('step-worker.js');
+  const t0 = performance.now(), mb = (file.size / 1048576).toFixed(1);
+  const tick = setInterval(() => load('Reading ' + file.name, `${mb} MB · ${Math.round((performance.now() - t0) / 1000)} s so far. A big assembly can take a minute.`), 500);
+  load('Reading ' + file.name, mb + ' MB');
+  worker.postMessage(buf, [buf]);
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.stage) return;
+    clearInterval(tick); worker.terminate(); worker = null;
+    if (d.error) { load('Could not open this file', d.error); setTimeout(() => load(null), 5000); return; }
+    load('Building the 3D view', '', null);
+    setTimeout(() => {
+      buildParts(d.parts, d.top);
+      const nm = file.name.replace(/\.(stp|step)$/i, '').replace(/^_+/, '');
+      $('model').textContent = ''; $('model').dataset.title = nm;
+      const o = $('pick').querySelector('[value=file]'); o.hidden = false; o.textContent = nm; $('pick').value = 'file';
+      if (keep) Recent.add(file.name, keep);
+      history.replaceState(null, '', location.pathname + location.search);
+      load(null);
+    }, 30);
+  };
+  worker.onerror = e => { clearInterval(tick); load('Could not open this file', e.message || 'The STEP reader failed to start.'); };
+}
+$('recent').addEventListener('change', e => { const r = Recent.get(+e.target.value); e.target.value = ''; if (r) openBuffer(r.data.slice(0), r.name, true); });
+Recent.init();
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) openStep(f); e.target.value = ''; });
+let dragN = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragN++; $('drop').classList.add('on'); });
+addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('drop').classList.remove('on'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('drop').classList.remove('on'); const f = e.dataTransfer.files[0]; if (f) openStep(f); });
+
+
+// ---------- parts list (PDF and copy) ----------
+const inch = mm => (mm / 25.4).toFixed(2);
+function bomRows() {
+  return groups().map(([n, ps]) => {
+    const k = kindOf(ps[0]);
+    return { qty: ps.length, name: n, pn: vendorPn(ps[0]), kind: ps[0].fastener ? 'COTS hardware' : k === 'COTS' ? 'COTS part' : 'Custom part', color: '#' + ps[0].color };
+  });
+}
+const bomNote = t => { $('bomNote').hidden = !t; $('bomNote').textContent = t || ''; };
+$('copy').onclick = async () => {
+  const rows = bomRows(), text = ['Qty\tPart\tPart number\tType'].concat(rows.map(r => `${r.qty}\t${r.name}\t${r.pn}\t${r.kind}`)).join('\n');
+  try { await navigator.clipboard.writeText(text); bomNote('Copied. Paste it into a spreadsheet or document.'); }
+  catch { bomNote('Copying was blocked here. Try the PDF instead.'); }
+};
+addEventListener('claude:export', e => e.detail.setRows('#list', bomRows().map(r => ({ Qty: r.qty, Part: r.name, 'Part number': r.pn, Type: r.kind }))));
+
+const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + src)); document.head.append(s); });
+// Inside Claude, saving goes through its downloads service. On an ordinary website, a plain browser
+// download does the same job.
+const plainDownloads = { save: async ({ filename, data }) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+} };
+let downloads = window.claude?.use ? null : plainDownloads;
+window.claude?.use?.('downloads').then(d => { downloads = d; $('pdf').hidden = !d; }).catch(() => {});
+if (downloads) $('pdf').hidden = false;
+
+async function makePdf() {
+  if (!window.jspdf) { await loadScript('jspdf.umd.min.js'); await loadScript('jspdf.plugin.autotable.min.js'); }
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  const W = doc.internal.pageSize.getWidth(), M = 40, title = $('model').dataset.title || 'Mechanism';
+  const rows = bomRows(), custom = rows.filter(r => r.kind === 'Custom part'), cots = rows.filter(r => r.kind === 'COTS part'), hw = rows.filter(r => r.kind === 'COTS hardware');
+  const sum = a => a.reduce((t, r) => t + r.qty, 0);
+  // Bear Metal header band: black, logo, title in the team font, yellow rule
+  const asData = async (url, b64) => { const r = await fetch(url); const buf = new Uint8Array(await r.arrayBuffer()); let t = ''; for (let k = 0; k < buf.length; k += 0x8000) t += String.fromCharCode(...buf.subarray(k, k + 0x8000)); return b64 ? btoa(t) : 'data:image/png;base64,' + btoa(t); };
+  let brandFont = 'helvetica';
+  try { doc.addFileToVFS('Xolonium-Bold.ttf', await asData('fonts/Xolonium-Bold.ttf', true)); doc.addFont('Xolonium-Bold.ttf', 'Xolonium', 'bold'); brandFont = 'Xolonium'; } catch {}
+  doc.setFillColor(11, 11, 11); doc.rect(0, 0, W, 72, 'F');
+  doc.setFillColor(255, 204, 0); doc.rect(0, 72, W, 4, 'F');
+  try { doc.addImage(await asData('logo.png'), 'PNG', M, 12, 45, 48); } catch {}
+  doc.setFont(brandFont, 'bold'); doc.setFontSize(18); doc.setTextColor(255, 204, 0); doc.text(title.toUpperCase(), M + 58, 36);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(201, 201, 191);
+  const now = new Date();
+  doc.text(`2046 Exploded View · Parts list · ${now.toLocaleDateString()} · ${sum(custom)} custom parts (${custom.length} kinds), ${sum(cots)} COTS parts (${cots.length} kinds), ${sum(hw)} pieces of hardware (${hw.length} kinds)`, M + 58, 52, { maxWidth: W - M * 2 - 58 });
+  // Pictures from the current viewing angle on white: the assembled mechanism, and an exploded
+  // view whose item numbers match the tables. The screen is put back as it was afterwards.
+  const camPos = camera.position.clone(), camTgt = controls.target.clone(), camNear = camera.near, camFar = camera.far, sel0 = selName, view0 = viewDir;
+  const fe = state.f >= 0.3 ? state.f : 1;
+  function shot(exploded) {
+    const was = scene.background, edgeWas = edgeMat.color.getHex();
+    selName = null; highlight();
+    for (const p of parts) if (p.faded) setFade(p, false);
+    for (const p of parts) { p.group.visible = p.visible; p.group.position.copy(p.full).multiplyScalar(exploded ? fe : 0); for (const m of p.group.children) if (m.isMesh) m.material.emissive.setHex(0); }
+    viewDir = camPos.clone().sub(camTgt).normalize().toArray(); fit();
+    scene.background = new THREE.Color(0xffffff); edgeMat.color.set(0x1a1d22);
+    const size0 = renderer.getSize(new THREE.Vector2()), pr0 = renderer.getPixelRatio();
+    renderer.setPixelRatio(Math.min(3000 / size0.x, 4096 / size0.y)); renderer.setSize(size0.x, size0.y, false);
+    renderer.render(scene, camera);
+    const src = renderer.domElement, c2 = document.createElement('canvas');
+    c2.width = src.width; c2.height = src.height;
+    const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.drawImage(src, 0, 0);
+    // where each part's centre lands in the picture
+    const at = new Map();
+    for (const p of parts) if (p.visible) {
+      const v = p.center.clone().add(p.group.position).project(camera);
+      at.set(p, [(v.x + 1) / 2 * c2.width, (1 - v.y) / 2 * c2.height]);
+    }
+    scene.background = was; edgeMat.color.setHex(edgeWas);
+    renderer.setPixelRatio(pr0); renderer.setSize(size0.x, size0.y, false);
+    // crop to the model
+    const px = g2.getImageData(0, 0, c2.width, c2.height).data;
+    let x0 = c2.width, y0 = c2.height, x1 = 0, y1 = 0;
+    for (let yy = 0; yy < c2.height; yy += 3) for (let xx = 0; xx < c2.width; xx += 3) {
+      const k = (yy * c2.width + xx) * 4;
+      if (px[k] < 245 || px[k + 1] < 245 || px[k + 2] < 245) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    }
+    if (x1 <= x0) { x0 = 0; y0 = 0; x1 = c2.width; y1 = c2.height; }
+    const pad = exploded ? 160 : 40; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c2.width, x1 + pad); y1 = Math.min(c2.height, y1 + pad);
+    const c3 = document.createElement('canvas'); c3.width = x1 - x0; c3.height = y1 - y0;
+    const g3 = c3.getContext('2d'); g3.fillStyle = '#fff'; g3.fillRect(0, 0, c3.width, c3.height);
+    g3.drawImage(c2, x0, y0, c3.width, c3.height, 0, 0, c3.width, c3.height);
+    const id3 = g3.getImageData(0, 0, c3.width, c3.height), d3 = id3.data;
+    const bg = [px[0], px[1], px[2]];
+    for (let k = 0; k < d3.length; k += 4) if (Math.abs(d3[k] - bg[0]) < 5 && Math.abs(d3[k + 1] - bg[1]) < 5 && Math.abs(d3[k + 2] - bg[2]) < 5) d3[k] = d3[k + 1] = d3[k + 2] = 255;
+    g3.putImageData(id3, 0, 0);
+    for (const [p, q] of at) at.set(p, [q[0] - x0, q[1] - y0]);
+    return { img: c3.toDataURL('image/jpeg', 0.92), w: c3.width, h: c3.height, at };
+  }
+  const A = shot(false), E = shot(true);
+  camera.position.copy(camPos); controls.target.copy(camTgt); camera.near = camNear; camera.far = camFar; camera.updateProjectionMatrix(); controls.update(); viewDir = view0;
+  selName = sel0; highlight();
+  if (build.on) placeBuild(); else { for (const p of parts) p.group.visible = p.visible; applyExplode(); }
+
+  const iw = W - 2 * M, ih = Math.min(iw * A.h / A.w, 320), iw2 = ih * A.w / A.h;
+  doc.addImage(A.img, 'JPEG', M + (iw - iw2) / 2, 92, iw2, ih);
+  doc.setDrawColor(212, 212, 205); doc.rect(M, 92, iw, ih);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text('Assembled. The exploded view with item numbers is on the last page.', M, 92 + ih + 11);
+  let y = 92 + ih + 34;
+  rows.forEach((r, i) => r.item = i + 1);
+  const table = (head, list) => {
+    if (y > doc.internal.pageSize.getHeight() - 110) { doc.addPage(); y = M + 10; }
+    doc.setFillColor(255, 204, 0); doc.rect(M, y - 11, 4, 14, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(17); doc.text(head.toUpperCase(), M + 10, y);
+    doc.autoTable({
+      startY: y + 6, margin: { left: M, right: M },
+      head: [['Item', '', 'Qty', 'Part', 'Part number']],
+      body: list.map(r => [String(r.item), '', String(r.qty), r.name, r.pn]),
+      styles: { font: 'helvetica', fontSize: 9, cellPadding: 4, textColor: 20 },
+      headStyles: { fillColor: [11, 11, 11], textColor: [255, 204, 0] },
+      alternateRowStyles: { fillColor: [239, 239, 236] },
+      columnStyles: { 0: { cellWidth: 30, halign: 'center', fontStyle: 'bold' }, 1: { cellWidth: 16 }, 2: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }, 4: { cellWidth: 120 } },
+      didDrawCell: c => { if (c.section === 'body' && c.column.index === 1) { doc.setFillColor(list[c.row.index].color); doc.setDrawColor(150); doc.rect(c.cell.x + 4, c.cell.y + c.cell.height / 2 - 4, 8, 8, 'FD'); } }
+    });
+    y = doc.lastAutoTable.finalY + 24;
+  };
+  if (custom.length) table('Custom parts (made in the shop)', custom);
+  if (cots.length) table('COTS parts (bought)', cots);
+  if (hw.length) table('COTS hardware (screws, nuts, rivets)', hw);
+  // exploded view page with item bubbles (one per kind of part)
+  doc.addPage();
+  doc.setFillColor(255, 204, 0); doc.rect(M, M - 1, 4, 14, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(17); doc.text('EXPLODED VIEW', M + 10, M + 10);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text('Numbers match the Item column in the parts tables.', M + 130, M + 10);
+  const H = doc.internal.pageSize.getHeight(), ex = M, ey = M + 24, ew = W - 2 * M, eh = H - ey - 40;
+  // the picture sits inside a ring of bubbles, like a drawing's balloons around an exploded view
+  const ring = 46, iX = ex + ring, iY = ey + ring, iW = ew - 2 * ring, iH = eh - 2 * ring;
+  const s2 = Math.min(iW / E.w, iH / E.h), dw = E.w * s2, dh = E.h * s2, dx = iX + (iW - dw) / 2, dy = iY + (iH - dh) / 2;
+  doc.addImage(E.img, 'JPEG', dx, dy, dw, dh);
+  doc.setDrawColor(212, 212, 205); doc.rect(ex, ey, ew, eh);
+  const cx = dx + dw / 2, cy = dy + dh / 2, rB = 7.5, balls = [];
+  const rx = Math.min(ew / 2 - rB - 6, dw / 2 + ring * 0.75), ry = Math.min(eh / 2 - rB - 6, dh / 2 + ring * 0.75);
+  for (const r of rows) {
+    const ps = parts.filter(p => p.name === r.name && E.at.has(p));
+    if (!ps.length) continue;
+    // of several copies, label the one in the emptiest direction, so bubbles spread over both halves
+    const tOf = q => Math.atan2((q[1] * s2 + dy - cy) / ry, (q[0] * s2 + dx - cx) / rx);
+    const gapTo = t => balls.reduce((m, b) => Math.min(m, Math.abs(Math.atan2(Math.sin(t - b.t), Math.cos(t - b.t)))), Math.PI);
+    let best = null, bd = -1;
+    for (const p of ps) { const q = E.at.get(p), out = Math.hypot((q[0] * s2 + dx - cx) / rx, (q[1] * s2 + dy - cy) / ry), sc = gapTo(tOf(q)) + out * 0.3; if (sc > bd) { bd = sc; best = q; } }
+    const axp = best[0] * s2 + dx, ayp = best[1] * s2 + dy;
+    balls.push({ n: r.item, ax: axp, ay: ayp, t: tOf(best) });
+  }
+  // spread the bubbles along the ring so none overlap, keeping their order (distances measured along the ring)
+  balls.sort((u, v) => u.t - v.t);
+  const N = 1440, pts = [], arc = [0];
+  for (let i = 0; i <= N; i++) { const t = -Math.PI + 2 * Math.PI * i / N; pts.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); if (i) arc.push(arc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+  const L = arc[N], gap = rB * 2 + 3;
+  const toS = t => arc[Math.round((t + Math.PI) / (2 * Math.PI) * N)];
+  const at2 = sv => { sv = ((sv % L) + L) % L; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arc[m] <= sv) lo = m; else hi = m; } return pts[lo]; };
+  let S = balls.map(b => toS(b.t));
+  if (balls.length * gap >= L) S = S.map((_, i) => S[0] + i * L / balls.length);
+  else for (let it = 0; it < 200; it++) {
+    let moved = false;
+    for (let i = 0; i < S.length; i++) {
+      const j = (i + 1) % S.length; if (j === i) break;
+      let d = S[j] - S[i]; if (j === 0) d += L;
+      if (d < gap) { const k = (gap - d) / 2 + 0.01; S[i] -= k; S[j] += k; moved = true; }
+    }
+    if (!moved) break;
+  }
+  balls.forEach((b, i) => { b.s = S[i]; });
+  const pos = t => [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry];
+  for (const b of balls) [b.x, b.y] = at2(b.s);
+  doc.setLineWidth(0.5);
+  for (const b of balls) {
+    const d = Math.hypot(b.x - b.ax, b.y - b.ay) || 1;
+    doc.setDrawColor(17, 17, 17); doc.setFillColor(17, 17, 17);
+    doc.line(b.ax, b.ay, b.x - (b.x - b.ax) / d * rB, b.y - (b.y - b.ay) / d * rB);
+    doc.circle(b.ax, b.ay, 1.2, 'F');
+  }
+  for (const b of balls) {
+    doc.setFillColor(255, 204, 0); doc.setDrawColor(17, 17, 17); doc.circle(b.x, b.y, rB, 'FD');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(b.n > 99 ? 6 : 7.5); doc.setTextColor(17);
+    doc.text(String(b.n), b.x, b.y + 2.6, { align: 'center' });
+  }
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130); doc.text(`Bear Metal 2046 · ${title} · page ${i} of ${pages}`, M, doc.internal.pageSize.getHeight() - 20); }
+  return { blob: doc.output('blob'), name: title.replace(/[^\w.-]+/g, '_') + '_parts_list.pdf' };
+}
+$('pdf').onclick = async () => {
+  const b = $('pdf'); b.disabled = true; bomNote('Making the PDF…');
+  try {
+    const { blob, name } = await makePdf();
+    await downloads.save({ filename: name, data: blob });
+    bomNote('Saved ' + name + '.');
+  } catch (err) {
+    bomNote(err?.code === 'declined' ? '' : 'The PDF could not be saved here (' + (err?.code || err?.message || err) + ').');
+  } finally { b.disabled = false; }
+};
+
+// keep the viewer's settings across page updates
+const hot = window.claude?.hot;
+const snap = () => hot?.snapshot?.(() => ({ f: state.f, axis: state.axis, edges: state.edges }));
+
+// Team mechanisms that open straight from the page; a link such as #ab-pivot opens one already exploded.
+const SAMPLES = { 'hbcopi': { base: 'model' }, 'ab-pivot': { base: 'ab-pivot' }, 'small-engine-driver': { base: 'small-engine-driver' }, 'gearbox': { base: 'gearbox' }, 'flyreel': { base: 'flyreel' } };
+let loadingId = null;
+async function openSample(id, exploded, saved) {
+  if (!SAMPLES[id] || loadingId === id) return;
+  loadingId = id; worker?.terminate(); worker = null;
+  $('pick').value = id; $('pick').querySelector('[value=file]').hidden = true;
+  try {
+    const { title, top, list } = await loadPacked(SAMPLES[id].base);
+    if (loadingId !== id) return;
+    $('model').textContent = '';
+    load('Building the 3D view', '', null);
+    await new Promise(r => setTimeout(r, 30));
+    if (saved?.edges === false) { state.edges = false; $('edges').setAttribute('aria-pressed', 'false'); }
+    if (exploded) state.axis = 'screw';
+    else if (saved?.axis) state.axis = saved.axis;
+    buildParts(list, top);
+    $('model').dataset.title = title;
+    const f = exploded ? 1 : saved?.f || 0;
+    state.f = f; $('explode').value = Math.round(f * 100); applyExplode(); fit();
+    load(null);
+  } catch (err) {
+    load('Open a STEP file to start', String(err.message || err));
+  } finally { if (loadingId === id) loadingId = null; }
+}
+$('pick').addEventListener('change', e => {
+  if (SAMPLES[e.target.value]) { history.replaceState(null, '', '#' + e.target.value); openSample(e.target.value, false); }
+});
+const hashGo = async (saved) => {
+  const h = location.hash.slice(1), b = h.endsWith('-build'), id = b ? h.slice(0, -6) : h;
+  if (!SAMPLES[id]) return false;
+  await openSample(id, !b, saved);
+  if (b) startBuild(true);
+  return true;
+};
+addEventListener('hashchange', () => hashGo());
+
+async function start(saved) {
+  resize(); loop();
+  if (!(await hashGo(saved))) openSample('hbcopi', false, saved);
+}
+hot?.ready ? hot.ready(d => start(d)) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

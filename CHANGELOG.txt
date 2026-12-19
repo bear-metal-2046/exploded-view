@@ -1,0 +1,36 @@
+Bear Metal 2046 Exploded View - CHANGELOG
+Newest release first. Each release lists what changed and which files were updated.
+
+V1.1  2026-12-18
+  - Examples menu in the header: HBCOPI, AB Pivot, Small Engine Driver, Gearbox and FlyReel Rev1 (all new) open straight from the page.
+  - Recent menu: the last 10 STEP files opened are kept in this browser and open again from the menu without
+    finding the file. Nothing is uploaded; each browser keeps its own list.
+  - Inventor Content Center hardware (named by standard, such as "ANSI B18.3 - 10-32 UNF" screws, B18.2.2 nuts and
+    B18.22.1 washers) is now treated as screws, nuts and washers.
+  - Build animation: an axle and the parts on it go in after the first plate the axle runs through, not floating
+    before it.
+  - Website: the parts list PDF and videos download normally when the page is hosted outside Claude.
+  Files: index.html, small-engine-driver.json, small-engine-driver.bin.txt, gearbox.*, flyreel.* (new), README.txt, CHANGELOG.txt
+
+V1.0  2026-12-18
+  First shared release.
+  Exploded view
+  - Open any STEP assembly (drag it onto the page or "Open STEP file"); it is read in the browser and never uploaded.
+  - Explode slider up to 200%, along the screw axis (default), all ways, or X / Y / Z.
+  - Screws, nuts and rivets pull straight out along their own axis, head first; flanged bearings come out on their
+    flange side; axles and everything on them (spacers, bearings, gears, pulleys) move along the axle.
+  - Part colours come from the STEP file, including colours set in the Inventor assembly. Black parts show light grey
+    and yellow parts light yellow; screws dark grey; nuts, rivets and washers silver; belts and spacers dark grey.
+  Build animation
+  - Steps through the build one part at a time, with play, pause, step, scrub and speed.
+  - Screws and rivets go in only after every part they join is in place; nuts go on from the far side after their screw.
+  - Each part takes a way in that doesn't pass through a part already in place (checked on the real shapes).
+  - Parts on an axle are set in from the side and the axle slides through; belts go in with their pulleys before the
+    axles, and before the arm is closed up.
+  - The camera swings round for parts that go in from behind; plates in front of the part going in turn see-through.
+  - Record video saves the animation as a video file.
+  Parts list
+  - Parts list PDF with the assembled view, custom parts (made in the shop) and COTS parts in separate tables, and an
+    exploded page with numbered bubbles. Each row can be switched between custom and COTS.
+  Samples: HBCOPI and AB Pivot. Links: #ab-pivot (exploded), #ab-pivot-build (animation).
+  Files: all (first release)
